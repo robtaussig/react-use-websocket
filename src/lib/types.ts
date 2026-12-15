@@ -50,7 +50,9 @@ export type ReadyStateState = {
 export type WebSocketMessage = string | ArrayBuffer | SharedArrayBuffer | Blob | ArrayBufferView;
 
 export type SendMessage = (message: WebSocketMessage, keep?: boolean) => void;
-export type SendJsonMessage = <T = unknown>(jsonMessage: T, keep?: boolean) => void;
+export type SendJsonMessage<T = unknown> = unknown extends T
+  ? <M = unknown>(jsonMessage: M, keep?: boolean) => void
+  : (jsonMessage: T, keep?: boolean) => void;
 
 export type Subscriber<T = WebSocketEventMap['message']> = {
   setLastMessage: (message: T) => void,
@@ -61,9 +63,13 @@ export type Subscriber<T = WebSocketEventMap['message']> = {
   reconnect: MutableRefObject<() => void>,
 }
 
-export type WebSocketHook<T = unknown, P = WebSocketEventMap['message'] | null> = {
+export type WebSocketHook<
+  T = unknown,
+  P = WebSocketEventMap['message'] | null,
+  S = unknown,
+> = {
   sendMessage: SendMessage,
-  sendJsonMessage: SendJsonMessage,
+  sendJsonMessage: SendJsonMessage<S>,
   lastMessage: P,
   lastJsonMessage: T,
   readyState: ReadyState,
