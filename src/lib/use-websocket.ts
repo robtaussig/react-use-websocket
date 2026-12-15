@@ -15,11 +15,11 @@ import {
 } from './types';
 import { assertIsWebSocket } from './util';
 
-export const useWebSocket = <T = unknown>(
+export const useWebSocket = <T = unknown, S = unknown>(
   url: string | (() => string | Promise<string>) | null,
   options: Options = DEFAULT_OPTIONS,
   connect: boolean = true,
-): WebSocketHook<T> => {
+): WebSocketHook<T, WebSocketEventMap['message'] | null, S> => {
   const [lastMessage, setLastMessage] = useState<WebSocketEventMap['message'] | null>(null);
   const [readyState, setReadyState] = useState<ReadyStateState>({});
   const lastJsonMessage: T = useMemo(() => {
@@ -65,9 +65,9 @@ export const useWebSocket = <T = unknown>(
     }
   }, []);
 
-  const sendJsonMessage: SendJsonMessage = useCallback((message, keep = true) => {
+  const sendJsonMessage = useCallback((message: unknown, keep: boolean = true) => {
     sendMessage(JSON.stringify(message), keep);
-  }, [sendMessage]);
+  }, [sendMessage]) as SendJsonMessage<S>;
 
   const getWebSocket = useCallback(() => {
     if (optionsCache.current.share !== true || (isEventSourceSupported && webSocketRef.current instanceof EventSource)) {
