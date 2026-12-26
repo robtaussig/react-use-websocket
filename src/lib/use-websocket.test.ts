@@ -676,6 +676,35 @@ test.each([false, true])('Options#heartbeat, if provided, do not close websocket
   expect(result.current.readyState).toBe(WebSocket.OPEN);
 });
 
+test('shared heartbeat remains active after the initial subscriber unmounts', async () => {
+  options.share = true;
+  options.heartbeat = {
+    message: 'ping',
+    timeout: 600,
+    interval: 100,
+  };
+
+  const first = renderHook(() => useWebSocket(URL, options));
+  await server.connected;
+  await waitFor(() => expect(first.result.current.readyState).toBe(WebSocket.OPEN));
+
+  const second = renderHook(() => useWebSocket(URL, options));
+  await waitFor(() => expect(second.result.current.readyState).toBe(WebSocket.OPEN));
+  first.unmount();
+
+  // Both the old subscriber's timeout and at least one ping interval elapse
+  // while the remaining subscriber continues receiving messages.
+  await waitFor(() => expect(server.messages).toContain('ping'));
+  for (let i = 0; i < 5; i++) {
+    server.send('message');
+    await sleep(150);
+    expect(second.result.current.readyState).toBe(WebSocket.OPEN);
+  }
+
+  // Genuine inactivity must still close the socket.
+  await waitFor(() => expect(second.result.current.readyState).toBe(WebSocket.CLOSED));
+});
+
 test.each([false, true])('Options#heartbeat, if provided, lastMessage is updated if server message does not matches the returnMessage property of heartbeatOptions and works when share is %s', async (shareOption) => {
   options.heartbeat = {
     message: 'ping',
