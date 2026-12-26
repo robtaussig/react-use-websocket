@@ -9,9 +9,11 @@ import { heartbeat } from './heartbeat';
 const bindMessageHandler = (
   webSocketInstance: WebSocketLike,
   url: string,
+  lastMessageTime: MutableRefObject<number>,
   heartbeatOptions?: boolean | HeartbeatOptions
 ) => {
   webSocketInstance.onmessage = (message: WebSocketEventMap['message']) => {
+    lastMessageTime.current = Date.now();
     getSubscribers(url).forEach(subscriber => {
       if (subscriber.optionsRef.current.onMessage) {
         subscriber.optionsRef.current.onMessage(message);
@@ -43,6 +45,7 @@ const bindMessageHandler = (
 const bindOpenHandler = (
   webSocketInstance: WebSocketLike,
   url: string,
+  lastMessageTime: MutableRefObject<number>,
   heartbeatOptions?: boolean | HeartbeatOptions
 ) => {
   webSocketInstance.onopen = (event: WebSocketEventMap['open']) => {
@@ -62,7 +65,8 @@ const bindOpenHandler = (
       }
     });
     if (heartbeatOptions && webSocketInstance instanceof WebSocket) {
-      heartbeat(webSocketInstance, subscribers.map(subscriber => subscriber.lastMessageTime), typeof heartbeatOptions === 'boolean' ? undefined : heartbeatOptions,);
+      lastMessageTime.current = Date.now();
+      heartbeat(webSocketInstance, lastMessageTime, typeof heartbeatOptions === 'boolean' ? undefined : heartbeatOptions,);
     }
   };
 };
@@ -141,14 +145,15 @@ export const attachSharedListeners = (
   sendMessage: SendMessage,
 ) => {
   let interval: number;
+  const lastMessageTime = { current: Date.now() };
 
   if (optionsRef.current.fromSocketIO) {
     interval = setUpSocketIOPing(sendMessage);
   }
 
-  bindMessageHandler(webSocketInstance, url, optionsRef.current.heartbeat);
+  bindMessageHandler(webSocketInstance, url, lastMessageTime, optionsRef.current.heartbeat);
   bindCloseHandler(webSocketInstance, url);
-  bindOpenHandler(webSocketInstance, url, optionsRef.current.heartbeat);
+  bindOpenHandler(webSocketInstance, url, lastMessageTime, optionsRef.current.heartbeat);
   bindErrorHandler(webSocketInstance, url);
 
   return () => {
